@@ -2,7 +2,7 @@ import Cocoa
 import WebKit
 import Darwin
 
-final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSWindowDelegate {
     var window: NSPanel!
     var web: WKWebView!
     let video: String
@@ -16,9 +16,11 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let rect = NSRect(x: 150, y: 400, width: width, height: height)
         window = NSPanel(contentRect: rect, styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
         window.title = "YouTube Terminal · Pinned"
-        window.level = .floating
+        window.level = .normal
+        window.title = "YouTube Terminal"
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.isReleasedWhenClosed = false
+        window.delegate = self
         let config = WKWebViewConfiguration()
         // Set the YouTube theme before its scripts render the page.
         config.userContentController.addUserScript(themeScript(theme))
@@ -30,6 +32,11 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         NSApp.setActivationPolicy(.accessory)
         if let url = URL(string: "https://www.youtube.com/watch?v=\(video)") { web.load(URLRequest(url: url)) }
         DispatchQueue.global(qos: .userInitiated).async { self.serve() }
+    }
+    func windowWillClose(_ notification: Notification) {
+        web.stopLoading()
+        web.removeFromSuperview()
+        NSApp.terminate(nil)
     }
     func applyAppearance() {
         let dark = theme == "dark"
@@ -83,6 +90,13 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             DispatchQueue.main.async {
                 guard let cmd = parts.first else { return }
                 switch cmd {
+                case "pin":
+                    self.window.level = .floating
+                    self.window.title = "YouTube Terminal · Pinned"
+
+                case "unpin":
+                    self.window.level = .normal
+                    self.window.title = "YouTube Terminal"
                 case "ping": break
                 case "theme":
                     if parts.count == 2 && (parts[1] == "dark" || parts[1] == "light") {
